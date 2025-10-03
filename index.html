@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Message Board</title>
+<style>
+  html, body {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    font-family: Arial, sans-serif;
+    display: flex;
+    flex-direction: column;
+    background: #f5f5f5;
+    color: #000;
+    transition: background 0.3s, color 0.3s;
+    height: 100vh;
+  }
+
+  h2 { padding: 10px 20px; margin: 0; flex-shrink: 0; }
+
+  .top-row {
+    padding: 10px 20px;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-shrink: 0;
+  }
+
+  .messages {
+    flex: 1 1 auto; /* takes all remaining vertical space */
+    padding: 15px;
+    margin: 0 20px 10px 20px;
+    border-radius: 10px;
+    overflow-y: auto;
+    border: 1px solid #ccc;
+    color: #000;
+    scroll-behavior: smooth;
+    transition: background 0.3s, border-color 0.3s, color 0.3s;
+    min-height: 100px;
+  }
+
+  .messages::-webkit-scrollbar { width: 10px; }
+  .messages::-webkit-scrollbar-track { border-radius: 10px; transition: background 0.3s; }
+  .messages::-webkit-scrollbar-thumb { border-radius: 10px; transition: background 0.3s; }
+
+  .message {
+    margin-bottom: 10px;
+    padding: 8px;
+    border-radius: 5px;
+    display: flex;
+    justify-content: space-between;
+    background: rgba(255,255,255,0.1);
+    transition: color 0.3s, background 0.3s;
+  }
+
+  .message.reply { border-left: 4px solid #007bff; padding-left: 10px; margin-left: 20px; }
+  .message-content { flex: 1; }
+  .name { font-weight: bold; }
+  .message img { max-width: 200px; margin-top: 5px; border-radius: 5px; display: block; }
+  .reply-btn { background: transparent; border: none; cursor: pointer; color: inherit; font-weight: bold; margin-left: 10px; flex-shrink: 0; }
+  .reply-btn:hover { color: #007bff; }
+
+  .bottom-row {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 0 20px 10px 20px;
+    flex-shrink: 0;
+  }
+
+  .input-row {
+    display: flex;
+    gap: 10px;
+    width: 100%;
+    align-items: center;
+  }
+
+  #name, #message, #fileUpload, #colorPicker {
+    padding: 8px;
+    border-radius: 4px;
+    border: 1px solid #ccc;
+    transition: background 0.3s, color 0.3s, border-color 0.3s;
+  }
+
+  #message { flex: 1; resize: none; min-height: 40px; max-height: 120px; overflow-y: auto; }
+
+  #fileUpload { display: none; }
+  .file-label {
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #007bff;
+    color: white;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 0.3s;
+  }
+  .file-label:hover { background: #0056b3; }
+
+  button {
+    padding: 8px 16px;
+    font-weight: bold;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 0.3s, color 0.3s;
+  }
+
+  #message::placeholder { color: var(--placeholder-color, #666); opacity: 0.7; }
+
+  .reply-preview {
+    padding: 6px;
+    border-left: 3px solid var(--placeholder-color, #666);
+    background: rgba(0,0,0,0.05);
+    font-size: 0.9em;
+    margin-bottom: 6px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .reply-preview em { font-style: italic; color: inherit; }
+  .reply-preview .reply-thumb { max-width: 40px; max-height: 40px; border-radius: 4px; object-fit: cover; }
+
+  #imageModal {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    display: flex; justify-content: center; align-items: center;
+    z-index: 9999;
+    display: none;
+  }
+
+  #modalOverlay {
+    position: absolute;
+    width: 100%; height: 100%;
+    background: rgba(0,0,0,0.7);
+    backdrop-filter: blur(5px);
+  }
+
+  #modalImage {
+    position: relative;
+    max-width: 90%;
+    max-height: 90%;
+    cursor: grab;
+    transition: transform 0.2s;
+    border-radius: 10px;
+  }
+</style>
+</head>
+<body>
+<h2>Message Board</h2>
+
+<div class="top-row">
+  <input type="text" id="name" placeholder="Your name">
+  <input type="color" id="colorPicker" value="#f5f5f5">
+</div>
+
+<div class="messages" id="messages">
+  <p><em>No messages yet.</em></p>
+</div>
+
+<div class="bottom-row">
+  <div id="replyPreview"></div>
+  <div class="input-row">
+    <label for="fileUpload" class="file-label">
+      <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" fill="currentColor" viewBox="0 0 24 24">
+        <path d="M10 4l2 2h8a2 2 0 012 2v10a2 2 0 01-2 2H4a2 2 0 01-2-2V6a2 2 0 012-2h6z"/>
+      </svg>
+    </label>
+    <input type="file" id="fileUpload" accept=".jpg,.png,.gif,.pdf,.doc,.docx,.zip,.txt" onchange="uploadFile()">
+    <textarea id="message" placeholder="Type your message..." rows="2"></textarea>
+    <button onclick="postMessage()">Post</button>
+  </div>
+</div>
+
+<!-- Image Modal -->
+<div id="imageModal">
+  <div id="modalOverlay"></div>
+  <img id="modalImage" src="" alt="Full Image">
+</div>
+
+<script>
+const nameInput = document.getElementById("name");
+const messageInput = document.getElementById("message");
+const messagesDiv = document.getElementById("messages");
+const colorPicker = document.getElementById("colorPicker");
+const fileUpload = document.getElementById("fileUpload");
+const replyPreview = document.getElementById("replyPreview");
+
+let replyTo = null;
+
+// --- Helper functions ---
+function hexToRgb(hex){
+  hex=hex.replace(/^#/,'');
+  if(hex.length===3) hex=hex.split('').map(c=>c+c).join('');
+  const num=parseInt(hex,16);
+  return { r:(num>>16)&255, g:(num>>8)&255, b:num&255 };
+}
+
+function getBrightness(hex){
+  const rgb = hexToRgb(hex);
+  return (rgb.r*299 + rgb.g*587 + rgb.b*114)/1000;
+}
+
+function adjustTextColor(bgColor, element){
+  const brightness=getBrightness(bgColor);
+  const textColor=brightness<128?"#fff":"#000";
+  element.style.color=textColor;
+  element.style.borderColor=brightness<128?"#ddd":"#333";
+}
+
+function gradientColor(baseColor, percent){
+  const rgb=hexToRgb(baseColor);
+  const r=Math.min(Math.max(rgb.r+percent,0),255);
+  const g=Math.min(Math.max(rgb.g+percent,0),255);
+  const b=Math.min(Math.max(rgb.b+percent,0),255);
+  return `rgb(${r},${g},${b})`;
+}
+
+function updateColors(){
+  const baseColor=colorPicker.value;
+  const brightness=getBrightness(baseColor);
+  document.body.style.background=baseColor;
+  adjustTextColor(baseColor, document.body);
+
+  const boardGradient=brightness<128?
+    `linear-gradient(${gradientColor(baseColor,20)}, ${gradientColor(baseColor,10)})`:
+    `linear-gradient(${gradientColor(baseColor,-20)}, ${gradientColor(baseColor,-10)})`;
+  messagesDiv.style.background=boardGradient;
+
+  const inputGradient=brightness<128?
+    `linear-gradient(${gradientColor(baseColor,-15)}, ${gradientColor(baseColor,-5)})`:
+    `linear-gradient(${gradientColor(baseColor,10)}, ${gradientColor(baseColor,20)})`;
+  nameInput.style.background=inputGradient;
+  messageInput.style.background=inputGradient;
+  fileUpload.style.background=inputGradient;
+  adjustTextColor(baseColor, nameInput);
+  adjustTextColor(baseColor, messageInput);
+  adjustTextColor(baseColor, fileUpload);
+
+  const brightnessText = brightness < 128 ? "#fff" : "#000";
+  messageInput.style.setProperty("--placeholder-color", brightnessText);
+  messageInput.style.color = brightnessText;
+
+  const buttons = document.querySelectorAll("button, .file-label");
+  buttons.forEach(btn => {
+    btn.style.background = brightness < 128 
+      ? gradientColor(baseColor, 40) 
+      : gradientColor(baseColor, -40);
+    btn.style.color = brightness < 128 ? "#fff" : "#000";
+  });
+
+  const messages=messagesDiv.querySelectorAll('.message');
+  messages.forEach(msg=>{ msg.style.color=brightness<128?"#fff":"#000"; });
+}
+colorPicker.addEventListener("input",updateColors);
+updateColors();
+
+// --- Message posting ---
+messageInput.addEventListener("keydown", function(e){
+  if(e.key==="Enter" && !e.shiftKey){ e.preventDefault(); postMessage(); }
+});
+
+function postMessage(imageSrc = null) {
+  const name = nameInput.value.trim();
+  let message = messageInput.value.trim();
+  if (!name) { alert("Please enter your name!"); return; }
+  if (!message && !imageSrc) { alert("Please enter a message or upload an image!"); return; }
+
+  if (messagesDiv.innerHTML.includes("No messages yet")) messagesDiv.innerHTML = "";
+
+  const msgDiv = document.createElement("div");
+  msgDiv.classList.add("message");
+  if (replyTo) msgDiv.classList.add("reply");
+
+  const brightness = getBrightness(colorPicker.value);
+  msgDiv.style.color = brightness < 128 ? "#fff" : "#000";
+
+  const contentDiv = document.createElement("div");
+  contentDiv.className = "message-content";
+
+  if (replyTo) {
+    const replyBox = document.createElement("div");
+    replyBox.className = "reply-box";
+    if (replyTo.type === "text") {
+      replyBox.innerHTML = `<b>${replyTo.name}:</b> <em>${replyTo.message}</em>`;
+    } else if (replyTo.type === "image") {
+      replyBox.innerHTML = `<b>${replyTo.name}:</b><img src="${replyTo.src}" class="reply-thumb">`;
+    } else if (replyTo.type === "file") {
+      replyBox.innerHTML = `<b>${replyTo.name}:</b> 📎 ${replyTo.filename}`;
+    }
+    contentDiv.appendChild(replyBox);
+    contentDiv.innerHTML += `<span class="name">${name}:</span> ${message}`;
+    replyTo = null;
+    replyPreview.style.display = "none";
+  } else {
+    contentDiv.innerHTML = `<span class="name">${name}:</span> ${message}`;
+  }
+
+  if (imageSrc) {
+    const img = document.createElement("img");
+    img.src = imageSrc;
+    contentDiv.appendChild(img);
+  }
+
+  msgDiv.appendChild(contentDiv);
+
+  const replyBtn = document.createElement("button");
+  replyBtn.className = "reply-btn";
+  replyBtn.innerText = "***";
+  replyBtn.onclick = () => {
+    let replyData = { name: name };
+    if (message) { replyData.type = "text"; replyData.message = message; replyPreview.innerHTML = `<div class="reply-preview">Replying to <b>${name}</b>: <em>${message}</em></div>`; }
+    const img = msgDiv.querySelector("img");
+    if (img) { replyData.type = "image"; replyData.src = img.src; replyPreview.innerHTML = `<div class="reply-preview">Replying to <b>${name}</b>:<img src="${img.src}" class="reply-thumb"></div>`; }
+    const file = msgDiv.querySelector("a.file-inline");
+    if (file) { replyData.type = "file"; replyData.filename = file.textContent; replyPreview.innerHTML = `<div class="reply-preview">Replying to <b>${name}</b>: 📎 ${file.textContent}</div>`; }
+    replyPreview.style.display = "block";
+    replyTo = replyData;
+    messageInput.focus();
+  };
+  msgDiv.appendChild(replyBtn);
+
+  messagesDiv.appendChild(msgDiv);
+  messagesDiv.scrollTo({ top: messagesDiv.scrollHeight, behavior: "smooth" });
+  messageInput.value = "";
+  messageInput.focus();
+}
+
+// --- File Upload ---
+function uploadFile() {
+  const file = fileUpload.files[0];
+  if (!file) return;
+  const name = nameInput.value || "Anonymous";
+  const msgDiv = document.createElement("div");
+  msgDiv.className = "message";
+
+  const inlineContainer = document.createElement("span");
+  inlineContainer.className = "file-message";
+  const nameSpan = document.createElement("span");
+  nameSpan.className = "name"; nameSpan.textContent = name + ": ";
+  inlineContainer.appendChild(nameSpan);
+
+  if (file.type.startsWith("image/")) {
+    const img = document.createElement("img");
+    img.src = URL.createObjectURL(file);
+    img.alt = file.name;
+    img.className = "file-inline";
+    inlineContainer.appendChild(img);
+  } else {
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(file);
+    link.download = file.name;
+    link.textContent = `📎 ${file.name}`;
+    link.className = "file-inline";
+    inlineContainer.appendChild(link);
+  }
+
+  msgDiv.appendChild(inlineContainer);
+
+  const replyBtn = document.createElement("button");
+  replyBtn.className = "reply-btn";
+  replyBtn.innerText = "***";
+  replyBtn.onclick = () => {
+    let replyData = { name: name };
+    if (file.type.startsWith("image/")) { replyData.type="image"; replyData.src=URL.createObjectURL(file); replyPreview.innerHTML=`<div class="reply-preview">Replying to <b>${name}</b>:<img src="${replyData.src}" class="reply-thumb"></div>`; }
+    else { replyData.type="file"; replyData.filename=file.name; replyPreview.innerHTML=`<div class="reply-preview">Replying to <b>${name}</b>: 📎 ${file.name}</div>`; }
+    replyPreview.style.display="block"; replyTo=replyData; messageInput.focus();
+  };
+  msgDiv.appendChild(replyBtn);
+
+  messagesDiv.appendChild(msgDiv);
+  messagesDiv.scrollTop = messagesDiv.scrollHeight;
+  fileUpload.value = "";
+}
+
+// --- Image Modal ---
+const imageModal = document.getElementById("imageModal");
+const modalOverlay = document.getElementById("modalOverlay");
+const modalImage = document.getElementById("modalImage");
+let scale = 1, isDragging = false, startX, startY, currentX=0, currentY=0;
+
+messagesDiv.addEventListener("click", e=>{
+  if(e.target.tagName==="IMG" && (e.target.classList.contains("file-inline") || e.target.classList.contains("message-image"))) {
+    modalImage.src=e.target.src;
+    imageModal.style.display="flex";
+    scale=1; currentX=0; currentY=0;
+    modalImage.style.transform=`translate(0px,0px) scale(${scale})`;
+  }
+});
+
+modalOverlay.addEventListener("click", ()=>imageModal.style.display="none");
+
+imageModal.addEventListener("wheel", e=>{
+  if(!modalImage.src) return;
+  e.preventDefault();
+  scale += e.deltaY*-0.001;
+  scale=Math.min(Math.max(0.5,scale),5);
+  modalImage.style.transform=`translate(${currentX}px,${currentY}px) scale(${scale})`;
+});
+
+modalImage.addEventListener("mousedown", e=>{
+  isDragging=true;
+  startX=e.clientX-currentX;
+  startY=e.clientY-currentY;
+  modalImage.style.cursor="grabbing";
+});
+
+window.addEventListener("mouseup", ()=>{ isDragging=false; modalImage.style.cursor="grab"; });
+window.addEventListener("mousemove", e=>{
+  if(!isDragging) return;
+  currentX=e.clientX-startX;
+  currentY=e.clientY-startY;
+  modalImage.style.transform=`translate(${currentX}px,${currentY}px) scale(${scale})`;
+});
+</script>
+</body>
+</html>
